@@ -15,7 +15,6 @@
       "decimals": 1
     }
   },
-
   "energy": {
     "batteries": ["AAA", "AAA", "AAA"]
   },
