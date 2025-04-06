@@ -25,29 +25,5 @@
         "value": ""
       }
     ]
-  },
-  {
-    "type": "group",
-    "label": {
-      "en": "Update Settings",
-      "sv": "Uppdateringsinställningar"
-    },
-    "children": [
-      {
-        "id": "interval",
-        "type": "number",
-        "label": {
-          "en": "Update interval (seconds)",
-          "sv": "Uppdateringsintervall (sekunder)"
-        },
-        "value": 30,
-        "min": 10,
-        "max": 600,
-        "units": {
-          "en": "seconds",
-          "sv": "sekunder"
-        }
-      }
-    ]
   }
 ]

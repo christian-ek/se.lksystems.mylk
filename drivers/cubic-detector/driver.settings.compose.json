@@ -1,0 +1,29 @@
+[
+  {
+    "type": "group",
+    "label": {
+      "en": "API Settings",
+      "sv": "API Inställningar"
+    },
+    "children": [
+      {
+        "id": "email",
+        "type": "text",
+        "label": {
+          "en": "Email",
+          "sv": "E-post"
+        },
+        "value": ""
+      },
+      {
+        "id": "password",
+        "type": "password",
+        "label": {
+          "en": "Password",
+          "sv": "Lösenord"
+        },
+        "value": ""
+      }
+    ]
+  }
+]
