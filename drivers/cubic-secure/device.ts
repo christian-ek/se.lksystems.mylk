@@ -14,7 +14,8 @@ import {
   scheduleUpdate,
 } from "../../lib/lk-utils";
 
-const UPDATE_INTERVAL_SECONDS = 20; // Set update interval
+// Random interval between 10-15 minutes to stagger updates across devices
+const UPDATE_INTERVAL_SECONDS = 600 + Math.floor(Math.random() * 300);
 
 interface DeviceSettings {
   email: string;
