@@ -1,0 +1,80 @@
+{
+  "triggers": [
+    {
+      "id": "arcsense_actuator_state_changed",
+      "title": {
+        "en": "Actuator changed to...",
+        "sv": "Ställdonet ändrades till..."
+      },
+      "titleFormatted": {
+        "en": "Actuator changed to [[state]]",
+        "sv": "Ställdonet ändrades till [[state]]"
+      },
+      "args": [
+        {
+          "name": "state",
+          "type": "dropdown",
+          "title": {
+            "en": "State",
+            "sv": "Läge"
+          },
+          "values": [
+            {
+              "id": "open",
+              "title": {
+                "en": "Open",
+                "sv": "Öppet"
+              }
+            },
+            {
+              "id": "closed",
+              "title": {
+                "en": "Closed",
+                "sv": "Stängt"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "arcsense_actuator_is_state",
+      "title": {
+        "en": "Actuator is...",
+        "sv": "Ställdonet är..."
+      },
+      "titleFormatted": {
+        "en": "Actuator is [[state]]",
+        "sv": "Ställdonet är [[state]]"
+      },
+      "args": [
+        {
+          "name": "state",
+          "type": "dropdown",
+          "title": {
+            "en": "State",
+            "sv": "Läge"
+          },
+          "values": [
+            {
+              "id": "open",
+              "title": {
+                "en": "Open",
+                "sv": "Öppet"
+              }
+            },
+            {
+              "id": "closed",
+              "title": {
+                "en": "Closed",
+                "sv": "Stängt"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

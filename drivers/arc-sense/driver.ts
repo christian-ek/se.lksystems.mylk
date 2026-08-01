@@ -18,6 +18,20 @@ class ArcSenseDriver extends Driver {
 
   async onInit(): Promise<void> {
     this.log("ArcSense driver has been initialized");
+
+    this.homey.flow
+      .getDeviceTriggerCard("arcsense_actuator_state_changed")
+      .registerRunListener((args, state) => args.state === state.actuatorState);
+
+    this.homey.flow
+      .getConditionCard("arcsense_actuator_is_state")
+      .registerRunListener((args) => {
+        const value = args.device.getCapabilityValue("actuator");
+        return (
+          typeof value === "boolean" &&
+          args.state === (value ? "open" : "closed")
+        );
+      });
   }
 
   // biome-ignore lint/suspicious/noExplicitAny: Base type mismatch workaround
