@@ -63,6 +63,10 @@ class ArcSenseDevice extends Device {
 
       this.api = new LkApi(settings.email, settings.password, this.homey);
 
+      if (!this.hasCapability("actuator")) {
+        await this.addCapability("actuator");
+      }
+
       await this.api.validateToken().catch(async (err) => {
         this.error(`Initial token validation failed: ${err.message}`);
         try {
@@ -240,6 +244,31 @@ class ArcSenseDevice extends Device {
             : undefined
         )
       );
+
+      // A room can be linked to multiple actuators. Treat the state as open
+      // when at least one of them reports an active state.
+      if (measurement.actuators?.length) {
+        const isActuatorOpen = measurement.actuators.some(
+          (actuator) => actuator.s === 1
+        );
+        const previousValue = this.getCapabilityValue("actuator");
+        await updateCapability(this, "actuator", isActuatorOpen);
+
+        if (
+          typeof previousValue === "boolean" &&
+          previousValue !== isActuatorOpen &&
+          this.getCapabilityValue("actuator") === isActuatorOpen
+        ) {
+          void this.homey.flow
+            .getDeviceTriggerCard("arcsense_actuator_state_changed")
+            .trigger(
+              this as any,
+              {},
+              { actuatorState: isActuatorOpen ? "open" : "closed" }
+            )
+            .catch((error) => this.error(error));
+        }
+      }
 
       // Battery - only if device has capability (not wired)
       if (this.hasCapability("measure_battery")) {
