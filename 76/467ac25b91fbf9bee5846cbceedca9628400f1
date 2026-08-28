@@ -1,0 +1,27 @@
+.homeycompose/capabilities/actuator.json
+  s_87a0ae8d8897f8::t_de79c625211adb 9,13,17
+app.json
+  s_87a0ae8d8897f8::t_fdeef36115c4d6 139-142,187-190,813,817,821
+drivers/arc-sense/device.ts
+  s_87a0ae8d8897f8::t_859075a939b1ee 246-254,258-259,268,275-283
+drivers/arc-sense/driver.flow.compose.json
+  s_87a0ae8d8897f8::t_ebd757048f0f09 13-16,56-59
+tsconfig.json
+  s_87a0ae8d8897f8::t_043cb400286f56 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "76467ac25b91fbf9bee5846cbceedca9628400f1",
+  "prompts": {},
+  "sessions": {
+    "s_87a0ae8d8897f8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fbc05e7b-44cb-431d-a900-3c4391302997",
+        "model": "claude-opus-5"
+      },
+      "human_author": "Christian Ek <hi@christianek.io>"
+    }
+  }
+}
