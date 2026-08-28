@@ -136,6 +136,10 @@
           "en": "Actuator changed to [[state]]",
           "sv": "Ställdonet ändrades till [[state]]"
         },
+        "hint": {
+          "en": "Triggers when the room's actuator opens or closes. The state is polled every 10-15 minutes, so the card can run up to 15 minutes after the actual change.",
+          "sv": "Utlöses när rummets ställdon öppnas eller stängs. Läget läses av med 10-15 minuters mellanrum, så kortet kan köras upp till 15 minuter efter den faktiska ändringen."
+        },
         "args": [
           {
             "type": "device",
@@ -179,6 +183,10 @@
         "titleFormatted": {
           "en": "Actuator is [[state]]",
           "sv": "Ställdonet är [[state]]"
+        },
+        "hint": {
+          "en": "Checks the last known actuator state. A room with several actuators counts as open when at least one of them is open.",
+          "sv": "Kontrollerar det senast kända ställdonsläget. Ett rum med flera ställdon räknas som öppet när minst ett av dem är öppet."
         },
         "args": [
           {
@@ -802,14 +810,15 @@
       },
       "getable": true,
       "setable": false,
+      "insights": true,
       "uiComponent": "sensor",
       "titleTrue": {
         "en": "Open",
-        "sv": "Öppen"
+        "sv": "Öppet"
       },
       "titleFalse": {
         "en": "Closed",
-        "sv": "Stängd"
+        "sv": "Stängt"
       }
     }
   }

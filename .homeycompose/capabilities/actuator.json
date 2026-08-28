@@ -6,13 +6,14 @@
   },
   "getable": true,
   "setable": false,
+  "insights": true,
   "uiComponent": "sensor",
   "titleTrue": {
     "en": "Open",
-    "sv": "Öppen"
+    "sv": "Öppet"
   },
   "titleFalse": {
     "en": "Closed",
-    "sv": "Stängd"
+    "sv": "Stängt"
   }
 }

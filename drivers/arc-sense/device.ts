@@ -63,10 +63,6 @@ class ArcSenseDevice extends Device {
 
       this.api = LkApi.forAccount(settings.email, settings.password, this.homey);
 
-      if (!this.hasCapability("actuator")) {
-        await this.addCapability("actuator");
-      }
-
       this.registerCapabilityListener(
         "target_temperature",
         this.onCapabilityTargetTemperature.bind(this)
@@ -231,13 +227,20 @@ class ArcSenseDevice extends Device {
 
       // A room can be linked to multiple actuators. Treat the state as open
       // when at least one of them reports an active state.
-      if (measurement.actuators?.length) {
-        const isActuatorOpen = measurement.actuators.some(
-          (actuator) => actuator.s === 1
-        );
+      const actuators = measurement.actuators ?? [];
+
+      if (actuators.length) {
+        // Existing devices were paired before the capability existed
+        if (!this.hasCapability("actuator")) {
+          await this.addCapability("actuator").catch(this.error);
+        }
+
+        const isActuatorOpen = actuators.some((actuator) => actuator.s === 1);
         const previousValue = this.getCapabilityValue("actuator");
         await updateCapability(this, "actuator", isActuatorOpen);
 
+        // updateCapability swallows setCapabilityValue errors, so re-read the
+        // value to avoid triggering on an update that never landed
         if (
           typeof previousValue === "boolean" &&
           previousValue !== isActuatorOpen &&
@@ -246,12 +249,22 @@ class ArcSenseDevice extends Device {
           void this.homey.flow
             .getDeviceTriggerCard("arcsense_actuator_state_changed")
             .trigger(
+              // biome-ignore lint/suspicious/noExplicitAny: Base type mismatch workaround
               this as any,
               {},
               { actuatorState: isActuatorOpen ? "open" : "closed" }
             )
             .catch((error) => this.error(error));
         }
+      } else if (
+        this.hasCapability("actuator") &&
+        this.getCapabilityValue("actuator") === null
+      ) {
+        // No actuator has ever reported for this room, so drop the capability
+        // instead of leaving an empty tile. Rooms that have reported before
+        // keep it through a temporarily empty response.
+        this.log("Room has no linked actuator - removing actuator capability");
+        await this.removeCapability("actuator").catch(this.error);
       }
 
       // Battery - only if device has capability (not wired)
