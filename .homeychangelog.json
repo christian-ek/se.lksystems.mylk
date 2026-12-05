@@ -79,5 +79,8 @@
   },
   "2.0.9": {
     "en": "Fix devices losing connection due to repeated login attempts"
+  },
+  "2.1.0": {
+    "en": "Show ArcSense actuator state (open/closed) with Flow trigger and condition cards"
   }
 }
