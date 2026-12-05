@@ -1,0 +1,21 @@
+tsconfig.json
+  s_1ff0539cac60e7::t_30ecc7505223e0 6,18
+.eslintignore
+  s_1ff0539cac60e7::t_4ea369c95cf93a 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0d618f5f08ebf0f047ac47d017f49e7d491cd746",
+  "prompts": {},
+  "sessions": {
+    "s_1ff0539cac60e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac98d5c9-7bf8-491d-83dd-bf7a7db4e027",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Christian Ek <hi@christianek.io>"
+    }
+  }
+}
