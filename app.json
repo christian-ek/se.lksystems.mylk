@@ -124,6 +124,102 @@
         ],
         "id": "cubicsecure_pause_alarm"
       }
+    ],
+    "triggers": [
+      {
+        "id": "arcsense_actuator_state_changed",
+        "title": {
+          "en": "Actuator changed to...",
+          "sv": "Ställdonet ändrades till..."
+        },
+        "titleFormatted": {
+          "en": "Actuator changed to [[state]]",
+          "sv": "Ställdonet ändrades till [[state]]"
+        },
+        "hint": {
+          "en": "Triggers when the room's actuator opens or closes. The state is polled every 10-15 minutes, so the card can run up to 15 minutes after the actual change.",
+          "sv": "Utlöses när rummets ställdon öppnas eller stängs. Läget läses av med 10-15 minuters mellanrum, så kortet kan köras upp till 15 minuter efter den faktiska ändringen."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=arc-sense&capabilities=actuator"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "sv": "Läge"
+            },
+            "values": [
+              {
+                "id": "open",
+                "title": {
+                  "en": "Open",
+                  "sv": "Öppet"
+                }
+              },
+              {
+                "id": "closed",
+                "title": {
+                  "en": "Closed",
+                  "sv": "Stängt"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "arcsense_actuator_is_state",
+        "title": {
+          "en": "Actuator !{{is|isn't}}...",
+          "sv": "Ställdonet !{{är|är inte}}..."
+        },
+        "titleFormatted": {
+          "en": "Actuator !{{is|isn't}} [[state]]",
+          "sv": "Ställdonet !{{är|är inte}} [[state]]"
+        },
+        "hint": {
+          "en": "Checks the last known actuator state. A room with several actuators counts as open when at least one of them is open.",
+          "sv": "Kontrollerar det senast kända ställdonsläget. Ett rum med flera ställdon räknas som öppet när minst ett av dem är öppet."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=arc-sense&capabilities=actuator"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "State",
+              "sv": "Läge"
+            },
+            "values": [
+              {
+                "id": "open",
+                "title": {
+                  "en": "Open",
+                  "sv": "Öppet"
+                }
+              },
+              {
+                "id": "closed",
+                "title": {
+                  "en": "Closed",
+                  "sv": "Stängt"
+                }
+              }
+            ]
+          }
+        ]
+      }
     ]
   },
   "drivers": [
@@ -703,5 +799,34 @@
         }
       }
     }
-  ]
+  ],
+  "capabilities": {
+    "actuator": {
+      "type": "boolean",
+      "title": {
+        "en": "Actuator",
+        "sv": "Ställdon"
+      },
+      "getable": true,
+      "setable": false,
+      "insights": true,
+      "uiComponent": "sensor",
+      "titleTrue": {
+        "en": "Open",
+        "sv": "Öppet"
+      },
+      "titleFalse": {
+        "en": "Closed",
+        "sv": "Stängt"
+      },
+      "insightsTitleTrue": {
+        "en": "Opened",
+        "sv": "Öppnades"
+      },
+      "insightsTitleFalse": {
+        "en": "Closed",
+        "sv": "Stängdes"
+      }
+    }
+  }
 }

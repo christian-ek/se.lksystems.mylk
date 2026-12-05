@@ -1,0 +1,27 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Actuator",
+    "sv": "Ställdon"
+  },
+  "getable": true,
+  "setable": false,
+  "insights": true,
+  "uiComponent": "sensor",
+  "titleTrue": {
+    "en": "Open",
+    "sv": "Öppet"
+  },
+  "titleFalse": {
+    "en": "Closed",
+    "sv": "Stängt"
+  },
+  "insightsTitleTrue": {
+    "en": "Opened",
+    "sv": "Öppnades"
+  },
+  "insightsTitleFalse": {
+    "en": "Closed",
+    "sv": "Stängdes"
+  }
+}
