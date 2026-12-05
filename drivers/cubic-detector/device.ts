@@ -12,9 +12,6 @@ import {
   scheduleUpdate,
 } from "../../lib/lk-utils";
 
-// Random interval between 10-15 minutes to stagger updates across devices
-const UPDATE_INTERVAL_SECONDS = 600 + Math.floor(Math.random() * 300);
-
 interface DeviceSettings {
   email: string;
   password: string;
@@ -25,6 +22,9 @@ class CubicDetectorDevice extends Device {
   public readonly homey!: Homey;
 
   private api!: LkApi;
+  // Random interval between 10-15 minutes, per device, to stagger updates
+  private readonly updateIntervalSeconds =
+    600 + Math.floor(Math.random() * 300);
   private deviceData!: DeviceData;
   private updateTimeout!: NodeJS.Timeout;
 
@@ -62,23 +62,7 @@ class CubicDetectorDevice extends Device {
         return;
       }
 
-      this.api = new LkApi(settings.email, settings.password, this.homey);
-
-      await this.api.validateToken().catch(async (err) => {
-        this.error(`Initial token validation failed: ${err.message}`);
-        try {
-          await this.api.login();
-          this.log("Login successful after failed initial token validation.");
-        } catch (loginErr) {
-          this.error(
-            `Login failed during initialization: ${
-              loginErr instanceof Error ? loginErr.message : String(loginErr)
-            }`
-          );
-          await this.setUnavailable("Invalid credentials").catch(this.error);
-          return;
-        }
-      });
+      this.api = LkApi.forAccount(settings.email, settings.password, this.homey);
 
       await this.fetchDeviceData();
 
@@ -101,7 +85,7 @@ class CubicDetectorDevice extends Device {
         this,
         this.homey,
         this.fetchDeviceData.bind(this),
-        UPDATE_INTERVAL_SECONDS
+        this.updateIntervalSeconds
       );
       return;
     }
@@ -121,7 +105,7 @@ class CubicDetectorDevice extends Device {
           this,
           this.homey,
           this.fetchDeviceData.bind(this),
-          UPDATE_INTERVAL_SECONDS
+          this.updateIntervalSeconds
         );
         return;
       }
@@ -139,7 +123,7 @@ class CubicDetectorDevice extends Device {
         this,
         this.homey,
         this.fetchDeviceData.bind(this),
-        UPDATE_INTERVAL_SECONDS
+        this.updateIntervalSeconds
       );
     } catch (error) {
       this.error(`Error fetching data: ${formatError(error)}`);
@@ -152,7 +136,7 @@ class CubicDetectorDevice extends Device {
         this,
         this.homey,
         this.fetchDeviceData.bind(this),
-        Math.max(10, UPDATE_INTERVAL_SECONDS / 2)
+        Math.max(10, this.updateIntervalSeconds / 2)
       );
     }
   }

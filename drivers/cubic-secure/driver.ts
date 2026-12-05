@@ -49,10 +49,12 @@ class CubicSecureDriver extends Driver {
     this.email = data.username;
     this.password = data.password;
 
-    this.api = new LkApi(this.email, this.password, this.homey);
-
     try {
-      await this.api.login();
+      this.api = await LkApi.verifyCredentials(
+        this.email,
+        this.password,
+        this.homey
+      );
 
       const userInfo = await this.api.getUserInfo();
       this.log("Login successful for user ID:", userInfo.userId || "unknown");
