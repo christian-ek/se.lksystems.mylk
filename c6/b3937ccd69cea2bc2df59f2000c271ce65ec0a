@@ -1,0 +1,23 @@
+.homeychangelog.json
+  s_1ff0539cac60e7::t_822e52c0978aaa 79-81
+.homeycompose/app.json
+  s_1ff0539cac60e7::t_11683de920b252 3
+app.json
+  s_1ff0539cac60e7::t_03c07c7f78abc6 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6b3937ccd69cea2bc2df59f2000c271ce65ec0a",
+  "prompts": {},
+  "sessions": {
+    "s_1ff0539cac60e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac98d5c9-7bf8-491d-83dd-bf7a7db4e027",
+        "model": "unknown"
+      },
+      "human_author": "Christian Ek <hi@christianek.io>"
+    }
+  }
+}
