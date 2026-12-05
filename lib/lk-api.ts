@@ -2,8 +2,10 @@ import { SimpleClass } from "homey";
 import type Homey from "homey/lib/Homey";
 import axios from "axios";
 import type {
+  AxiosInstance,
   AxiosRequestConfig,
   AxiosError,
+  InternalAxiosRequestConfig,
   RawAxiosRequestHeaders,
   AxiosResponse,
   Method,
@@ -32,6 +34,9 @@ import type {
 } from "./lk-types";
 import { ValveState } from "./lk-types";
 
+/** The API refused the supplied credentials. */
+export class LkAuthRejectedError extends Error {}
+
 export const HttpMethod: Record<string, Method> = {
   GET: "GET",
   POST: "POST",
@@ -40,18 +45,76 @@ export const HttpMethod: Record<string, Method> = {
   PATCH: "PATCH",
 };
 
+type RetriableRequestConfig = InternalAxiosRequestConfig & {
+  _lkRetried?: boolean;
+};
+
+/** Backoff after the API rejects or throttles authentication. */
+const AUTH_BACKOFF_INITIAL_MS = 15 * 60 * 1000;
+const AUTH_BACKOFF_MAX_MS = 2 * 60 * 60 * 1000;
+/** Cooldown after a transient failure (5xx, network) during authentication. */
+const AUTH_TRANSIENT_COOLDOWN_MS = 60 * 1000;
+
 export class LkApi extends SimpleClass {
+  private static readonly instances = new Map<string, LkApi>();
+
+  /**
+   * Returns the shared client for an account. All devices using the same
+   * account share one instance so that token refresh and login happen once,
+   * instead of once per device.
+   *
+   * Devices may carry different passwords for the same account (e.g. after a
+   * password change only some were updated); all of them are remembered and
+   * tried on login, and the one that works becomes the current password.
+   */
+  static forAccount(email: string, password: string, homey: Homey): LkApi {
+    const key = LkApi.accountKey(email);
+    let api = LkApi.instances.get(key);
+    if (!api) {
+      api = new LkApi(email, password, homey);
+      LkApi.instances.set(key, api);
+    }
+    api.knownPasswords.add(password);
+    return api;
+  }
+
+  /**
+   * Logs in with credentials entered by the user (pairing). Ignores any active
+   * backoff, and on success makes the password the account's current one.
+   * Returns the shared client for the account.
+   */
+  static async verifyCredentials(
+    email: string,
+    password: string,
+    homey: Homey
+  ): Promise<LkApi> {
+    const key = LkApi.accountKey(email);
+    const api = LkApi.instances.get(key) ?? new LkApi(email, password, homey);
+    LkApi.instances.set(key, api);
+    await api.verifyPassword(password);
+    return api;
+  }
+
+  private static accountKey(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
   private readonly SUBSCRIPTION_KEY: string =
     "deb63224fa0443d5a8e9167e88b4b4d9";
   private readonly apiHost: string;
+  private readonly client: AxiosInstance;
   private email: string;
   private password: string;
+  private readonly knownPasswords = new Set<string>();
   private accessToken: string | null | undefined;
   private refreshToken: string | null | undefined;
   private homey: Homey;
+  private authPromise: Promise<string> | null = null;
+  private authBlockedUntil = 0;
+  private authBackoffMs = AUTH_BACKOFF_INITIAL_MS;
   public debug = false;
 
-  constructor(
+  private constructor(
     email: string,
     password: string,
     homey: Homey,
@@ -62,9 +125,8 @@ export class LkApi extends SimpleClass {
     this.homey = homey;
     this.email = email;
     this.password = password;
+    this.knownPasswords.add(password);
     this.apiHost = apiHost;
-
-    this.log("Initializing with email:", email, "host:", apiHost);
 
     if (!email || !password) {
       this.error("Email and/or password not provided to LkApi constructor.");
@@ -72,15 +134,17 @@ export class LkApi extends SimpleClass {
     }
 
     this.loadTokens();
-    this.log("Initialized for host:", apiHost);
 
-    axios.defaults.headers.common = {
-      "Content-Type": "application/json",
-      "Api-Version": "1.0",
-      "Ocp-Apim-Subscription-Key": this.SUBSCRIPTION_KEY,
-    };
-
+    this.client = axios.create({
+      headers: {
+        "Content-Type": "application/json",
+        "Api-Version": "1.0",
+        "Ocp-Apim-Subscription-Key": this.SUBSCRIPTION_KEY,
+      },
+    });
     this.setupAxiosInterceptor();
+
+    this.log("Initialized for host:", apiHost);
   }
 
   // biome-ignore lint/suspicious/noExplicitAny: logs
@@ -145,119 +209,157 @@ export class LkApi extends SimpleClass {
     }
   }
 
-  private clearTokens(): void {
-    this.saveTokens(null, null);
-  }
-
   private setupAxiosInterceptor(): void {
-    axios.interceptors.response.use(
+    this.client.interceptors.response.use(
       (response) => response,
       async (error: AxiosError) => {
-        const originalRequest = error.config;
+        const originalRequest = error.config as
+          | RetriableRequestConfig
+          | undefined;
 
-        if (!originalRequest || error.response?.status !== 401) {
+        if (
+          !originalRequest ||
+          error.response?.status !== 401 ||
+          originalRequest._lkRetried
+        ) {
           return Promise.reject(error);
         }
-
-        if (originalRequest.url?.includes("/auth/refresh")) {
-          this.error("Refresh token request failed with 401. Clearing tokens.");
-          this.clearTokens();
-          return Promise.reject(error);
-        }
-
-        if (originalRequest.url?.includes("/auth/login")) {
-          this.error("Login request failed with 401.");
-          return Promise.reject(error);
-        }
+        originalRequest._lkRetried = true;
 
         this.log(
-          `Intercepted 401 error for ${originalRequest.method?.toUpperCase()} ${
+          `Intercepted 401 for ${originalRequest.method?.toUpperCase()} ${
             originalRequest.url
-          }. Attempting token refresh/login.`
+          }. Re-authenticating.`
         );
 
+        const usedToken = String(
+          originalRequest.headers?.Authorization ?? ""
+        ).replace(/^Bearer /, "");
+
+        let newAccessToken: string;
         try {
-          let newAccessToken: string | null;
-
-          if (this.refreshToken) {
-            this.log("Attempting token refresh using existing refresh token.");
-            try {
-              const refreshResponse = await this.refreshAccessToken();
-              newAccessToken = refreshResponse.accessToken;
-            } catch (refreshError) {
-              this.error(
-                `Token refresh failed: ${
-                  refreshError instanceof Error
-                    ? refreshError.message
-                    : String(refreshError)
-                }. Attempting full login as fallback.`
-              );
-              const loginResponse = await this.login();
-              newAccessToken = loginResponse.accessToken;
-            }
-          } else {
-            this.log("No refresh token available, attempting full login.");
-            const loginResponse = await this.login();
-            newAccessToken = loginResponse.accessToken;
-          }
-
-          if (!newAccessToken) {
-            throw new Error("Failed to obtain a new access token after 401.");
-          }
-
-          this.log(
-            "Successfully obtained new access token. Retrying original request."
-          );
-
-          originalRequest.headers = originalRequest.headers ?? {};
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-          if (!originalRequest.headers["Ocp-Apim-Subscription-Key"]) {
-            originalRequest.headers["Ocp-Apim-Subscription-Key"] =
-              this.SUBSCRIPTION_KEY;
-          }
-          if (!originalRequest.headers["Api-Version"]) {
-            originalRequest.headers["Api-Version"] = "1.0";
-          }
-          if (
-            !originalRequest.headers["Content-Type"] &&
-            originalRequest.data
-          ) {
-            originalRequest.headers["Content-Type"] = "application/json";
-          }
-
-          return axios(originalRequest);
+          // Another request may already have renewed the token while this one
+          // was in flight; only re-authenticate if we still hold the same token.
+          newAccessToken =
+            this.accessToken && this.accessToken !== usedToken
+              ? this.accessToken
+              : await this.authenticate(true);
         } catch (authError) {
           this.error(
-            `Failed to re-authenticate after 401: ${
-              authError instanceof Error ? authError.message : String(authError)
-            }. Clearing tokens.`
+            `Failed to re-authenticate after 401: ${this.describeError(
+              authError
+            )}`
           );
-          this.clearTokens();
           return Promise.reject(error);
         }
+
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        return this.client(originalRequest);
       }
     );
   }
 
-  async login(): Promise<LoginResponse> {
-    const data: LoginRequest = {
-      email: this.email,
-      password: this.password,
-    };
-    this.log(`Attempting login with email: ${this.email}`);
+  /**
+   * Obtains a valid access token. Concurrent callers share a single in-flight
+   * refresh/login so the API only sees one authentication attempt at a time.
+   * With `invalidateCurrent`, the current access token has been rejected.
+   */
+  private authenticate(invalidateCurrent = false): Promise<string> {
+    if (invalidateCurrent && this.accessToken) {
+      // Never hand the rejected token out again, even if renewal fails below.
+      this.saveTokens(null, this.refreshToken ?? null);
+    }
 
-    const requestHeaders: RawAxiosRequestHeaders = {
-      "Content-Type": "application/json",
-      "Api-Version": "1.0",
-      "Ocp-Apim-Subscription-Key": this.SUBSCRIPTION_KEY,
-    };
+    if (this.accessToken) {
+      return Promise.resolve(this.accessToken);
+    }
+
+    if (!this.authPromise) {
+      const now = Date.now();
+      if (now < this.authBlockedUntil) {
+        const seconds = Math.ceil((this.authBlockedUntil - now) / 1000);
+        return Promise.reject(
+          new Error(
+            `Authentication paused after recent failures, retrying in ${seconds} s.`
+          )
+        );
+      }
+      this.authPromise = this.runExclusive(() => this.doAuthenticate());
+    }
+    return this.authPromise;
+  }
+
+  /** Runs an authentication attempt as the single in-flight one. */
+  private runExclusive(fn: () => Promise<string>): Promise<string> {
+    const promise = fn().finally(() => {
+      if (this.authPromise === promise) {
+        this.authPromise = null;
+      }
+    });
+    this.authPromise = promise;
+    return promise;
+  }
+
+  private async doAuthenticate(): Promise<string> {
+    try {
+      if (this.refreshToken) {
+        try {
+          return await this.refreshAccessToken();
+        } catch (error) {
+          if (!this.isRejection(error)) {
+            throw error;
+          }
+          this.log("Refresh token rejected, falling back to full login.");
+          this.saveTokens(null, null);
+        }
+      }
+
+      return await this.loginWithKnownPasswords();
+    } catch (error) {
+      this.applyBackoff(error);
+      throw error;
+    }
+  }
+
+  /**
+   * Tries the current password, then any other password a device was
+   * configured with. The first one that works becomes the current password.
+   */
+  private async loginWithKnownPasswords(): Promise<string> {
+    const candidates = [
+      this.password,
+      ...[...this.knownPasswords].filter((p) => p !== this.password),
+    ];
+
+    let lastError: unknown;
+    for (const password of candidates) {
+      try {
+        return await this.loginWithPassword(password);
+      } catch (error) {
+        lastError = error;
+        if (!this.isRejection(error)) {
+          throw error;
+        }
+      }
+    }
+    throw lastError;
+  }
+
+  private async verifyPassword(password: string): Promise<void> {
+    // Let any background attempt finish first so the two don't race.
+    await this.authPromise?.catch(() => undefined);
+    await this.runExclusive(() => this.loginWithPassword(password));
+  }
+
+  private async loginWithPassword(password: string): Promise<string> {
+    const data: LoginRequest = { email: this.email, password };
+    this.log("Attempting login.");
 
     try {
       const response = await axios.post<LoginResponse>(
         `${this.apiHost}/auth/auth/login`,
         data,
-        { headers: requestHeaders }
+        { headers: this.authHeaders() }
       );
 
       if (!response.data.accessToken || !response.data.refreshToken) {
@@ -265,45 +367,35 @@ export class LkApi extends SimpleClass {
       }
 
       this.saveTokens(response.data.accessToken, response.data.refreshToken);
+      this.password = password;
+      this.knownPasswords.add(password);
+      this.resetBackoff();
       this.log(
         `Login successful. Token expires in ${response.data.accessTokenExpire} seconds.`
       );
-      return response.data;
+      return response.data.accessToken;
     } catch (error) {
-      const errorMsg = `Login failed: ${
-        error instanceof Error
-          ? error.message
-          : this.formatAxiosError(error as AxiosError)
-      }`;
-      this.error(errorMsg);
-      this.clearTokens();
+      this.error(`Login failed: ${this.describeError(error)}`);
       if (axios.isAxiosError(error) && error.response?.status === 401) {
-        throw new Error("Invalid email or password.");
+        throw new LkAuthRejectedError("Invalid email or password.");
       }
       throw error;
     }
   }
 
-  async refreshAccessToken(): Promise<LoginResponse> {
+  private async refreshAccessToken(): Promise<string> {
     if (!this.refreshToken) {
-      this.error("Cannot refresh token: No refresh token available.");
       throw new Error("No refresh token available.");
     }
 
     this.log("Attempting to refresh access token.");
     const data: RefreshRequest = { refreshToken: this.refreshToken };
 
-    const requestHeaders: RawAxiosRequestHeaders = {
-      "Content-Type": "application/json",
-      "Api-Version": "1.0",
-      "Ocp-Apim-Subscription-Key": this.SUBSCRIPTION_KEY,
-    };
-
     try {
       const response = await axios.post<LoginResponse>(
         `${this.apiHost}/auth/auth/refresh`,
         data,
-        { headers: requestHeaders }
+        { headers: this.authHeaders() }
       );
 
       if (!response.data.accessToken || !response.data.refreshToken) {
@@ -313,19 +405,77 @@ export class LkApi extends SimpleClass {
       }
 
       this.saveTokens(response.data.accessToken, response.data.refreshToken);
+      this.resetBackoff();
       this.log(
         `Token refreshed successfully. New token expires in ${response.data.accessTokenExpire} seconds.`
       );
-      return response.data;
+      return response.data.accessToken;
     } catch (error) {
-      const errorMsg = `Token refresh failed: ${
-        error instanceof Error
-          ? error.message
-          : this.formatAxiosError(error as AxiosError)
-      }`;
-      this.error(errorMsg);
+      this.error(`Token refresh failed: ${this.describeError(error)}`);
       throw error;
     }
+  }
+
+  /** The API refused the credentials or token (as opposed to being unavailable). */
+  private isRejection(error: unknown): boolean {
+    if (error instanceof LkAuthRejectedError) {
+      return true;
+    }
+    if (!axios.isAxiosError(error) || !error.response) {
+      return false;
+    }
+    const status = error.response.status;
+    return status >= 400 && status < 500 && status !== 429;
+  }
+
+  private applyBackoff(error: unknown): void {
+    const response = axios.isAxiosError(error) ? error.response : undefined;
+    let delayMs: number;
+
+    if (response?.status === 429) {
+      const retryAfter = Number(response.headers?.["retry-after"]);
+      delayMs =
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter * 1000
+          : this.nextBackoff();
+    } else if (this.isRejection(error)) {
+      // Repeated failed logins can get the account throttled by the API,
+      // which then keeps rejecting it for as long as we keep trying.
+      delayMs = this.nextBackoff();
+    } else {
+      delayMs = AUTH_TRANSIENT_COOLDOWN_MS;
+    }
+
+    this.authBlockedUntil = Date.now() + delayMs;
+    this.error(
+      `Pausing authentication for ${Math.round(delayMs / 1000)} s.`
+    );
+  }
+
+  private nextBackoff(): number {
+    const delay = this.authBackoffMs;
+    this.authBackoffMs = Math.min(this.authBackoffMs * 2, AUTH_BACKOFF_MAX_MS);
+    return delay;
+  }
+
+  private resetBackoff(): void {
+    this.authBlockedUntil = 0;
+    this.authBackoffMs = AUTH_BACKOFF_INITIAL_MS;
+  }
+
+  private describeError(error: unknown): string {
+    if (axios.isAxiosError(error)) {
+      return this.formatAxiosError(error);
+    }
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  private authHeaders(): RawAxiosRequestHeaders {
+    return {
+      "Content-Type": "application/json",
+      "Api-Version": "1.0",
+      "Ocp-Apim-Subscription-Key": this.SUBSCRIPTION_KEY,
+    };
   }
 
   private async makeAuthorizedRequest<T>(
@@ -333,25 +483,18 @@ export class LkApi extends SimpleClass {
     method: Method = HttpMethod.GET,
     data?: unknown
   ): Promise<T> {
-    if (!this.accessToken) {
-      this.log(
-        `No access token found before ${method} ${fullPath}. Attempting login.`
+    let accessToken: string;
+    try {
+      accessToken = await this.authenticate();
+    } catch (authError) {
+      this.error(
+        `Authentication failed before ${method} ${fullPath}: ${
+          authError instanceof Error ? authError.message : String(authError)
+        }`
       );
-      try {
-        await this.login();
-        if (!this.accessToken) {
-          throw new Error("Failed to obtain valid access token via login.");
-        }
-        this.log("Login successful, proceeding with original request.");
-      } catch (loginError) {
-        const errorMsg = `Login attempt failed during authorized request: ${
-          loginError instanceof Error ? loginError.message : String(loginError)
-        }`;
-        this.error(errorMsg);
-        throw new Error(
-          `Authentication required for ${method} ${fullPath}, but login failed.`
-        );
-      }
+      throw new Error(
+        `Authentication required for ${method} ${fullPath}, but login failed.`
+      );
     }
 
     const fullUrl = `${this.apiHost}${fullPath}`;
@@ -360,17 +503,10 @@ export class LkApi extends SimpleClass {
       method,
       url: fullUrl,
       headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-        "Ocp-Apim-Subscription-Key": this.SUBSCRIPTION_KEY,
-        "Api-Version": "1.0",
+        Authorization: `Bearer ${accessToken}`,
       } as RawAxiosRequestHeaders,
       data,
     };
-
-    if (data) {
-      (config.headers as RawAxiosRequestHeaders)["Content-Type"] =
-        "application/json";
-    }
 
     this.log(`Making authorized ${method} request to: ${fullUrl}`);
 
@@ -389,7 +525,7 @@ export class LkApi extends SimpleClass {
     }
 
     try {
-      const response: AxiosResponse<T> = await axios(config);
+      const response: AxiosResponse<T> = await this.client(config);
 
       // Debug log for response
       if (this.debug) {
