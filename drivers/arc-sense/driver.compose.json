@@ -10,8 +10,7 @@
     "measure_humidity",
     "measure_signal_strength",
     "target_temperature",
-    "measure_temperature",
-    "actuator"
+    "measure_temperature"
   ],
   "capabilitiesOptions": {
     "target_temperature": {

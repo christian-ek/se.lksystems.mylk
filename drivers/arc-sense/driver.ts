@@ -26,6 +26,9 @@ class ArcSenseDriver extends Driver {
     this.homey.flow
       .getConditionCard("arcsense_actuator_is_state")
       .registerRunListener((args) => {
+        if (!args.device.hasCapability("actuator")) {
+          throw new Error("This room has no linked actuator.");
+        }
         const value = args.device.getCapabilityValue("actuator");
         return (
           typeof value === "boolean" &&

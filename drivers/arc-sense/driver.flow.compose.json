@@ -2,6 +2,7 @@
   "triggers": [
     {
       "id": "arcsense_actuator_state_changed",
+      "$filter": "capabilities=actuator",
       "title": {
         "en": "Actuator changed to...",
         "sv": "Ställdonet ändrades till..."
@@ -45,13 +46,14 @@
   "conditions": [
     {
       "id": "arcsense_actuator_is_state",
+      "$filter": "capabilities=actuator",
       "title": {
-        "en": "Actuator is...",
-        "sv": "Ställdonet är..."
+        "en": "Actuator !{{is|isn't}}...",
+        "sv": "Ställdonet !{{är|är inte}}..."
       },
       "titleFormatted": {
-        "en": "Actuator is [[state]]",
-        "sv": "Ställdonet är [[state]]"
+        "en": "Actuator !{{is|isn't}} [[state]]",
+        "sv": "Ställdonet !{{är|är inte}} [[state]]"
       },
       "hint": {
         "en": "Checks the last known actuator state. A room with several actuators counts as open when at least one of them is open.",

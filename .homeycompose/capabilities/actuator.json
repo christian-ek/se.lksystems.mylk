@@ -15,5 +15,13 @@
   "titleFalse": {
     "en": "Closed",
     "sv": "Stängt"
+  },
+  "insightsTitleTrue": {
+    "en": "Opened",
+    "sv": "Öppnades"
+  },
+  "insightsTitleFalse": {
+    "en": "Closed",
+    "sv": "Stängdes"
   }
 }
