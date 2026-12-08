@@ -5,8 +5,8 @@
     "sv": "IP adress"
   },
   "hint": {
-    "en": "IP address to NUT server.",
-    "sv": "IP adress till NUT servern."
+    "en": "IP address of the LK Webserver.",
+    "sv": "IP-adress till LK Webserver."
   },
   "value": "-"
 }
