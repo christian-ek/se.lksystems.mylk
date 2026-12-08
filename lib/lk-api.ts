@@ -1,4 +1,4 @@
-import { SimpleClass } from "homey";
+import { SimpleClass, env } from "homey";
 import type Homey from "homey/lib/Homey";
 import axios from "axios";
 import type {
@@ -99,8 +99,7 @@ export class LkApi extends SimpleClass {
     return email.trim().toLowerCase();
   }
 
-  private readonly SUBSCRIPTION_KEY: string =
-    "deb63224fa0443d5a8e9167e88b4b4d9";
+  private readonly SUBSCRIPTION_KEY: string;
   private readonly apiHost: string;
   private readonly client: AxiosInstance;
   private email: string;
@@ -127,6 +126,12 @@ export class LkApi extends SimpleClass {
     this.password = password;
     this.knownPasswords.add(password);
     this.apiHost = apiHost;
+    this.SUBSCRIPTION_KEY = env.LK_SUBSCRIPTION_KEY;
+
+    if (!this.SUBSCRIPTION_KEY) {
+      this.error("LK_SUBSCRIPTION_KEY is missing from env.json.");
+      throw new Error("LK API subscription key is not configured.");
+    }
 
     if (!email || !password) {
       this.error("Email and/or password not provided to LkApi constructor.");
