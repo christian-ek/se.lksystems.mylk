@@ -1,0 +1,21 @@
+lib/lk-api.ts
+  s_9629bdedeafe8f::t_621e6d4ef4c3d9 1,102,129-134
+README.md
+  s_9629bdedeafe8f::t_b794204bc31ae6 7-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ff5e9685d554dfad3dc20e86087e8289fe82d774",
+  "prompts": {},
+  "sessions": {
+    "s_9629bdedeafe8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5dcf5be4-9cd3-412e-acbc-ab41b10156d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Christian Ek <hi@christianek.io>"
+    }
+  }
+}
