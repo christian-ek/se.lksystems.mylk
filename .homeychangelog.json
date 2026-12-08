@@ -82,5 +82,8 @@
   },
   "2.1.0": {
     "en": "Show ArcSense actuator state (open/closed) with Flow trigger and condition cards"
+  },
+  "2.1.1": {
+    "en": "Moved the LK API subscription key out of the source code and corrected the LK Webserver IP setting hint."
   }
 }
