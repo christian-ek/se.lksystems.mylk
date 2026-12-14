@@ -1,0 +1,19 @@
+drivers/arc-sense/driver.ts
+  s_482de9e0c7ede8::t_8e2d6c7e791e8d 165-172,174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c0efe0129c031bf159b290d73bc6e498a4623ec4",
+  "prompts": {},
+  "sessions": {
+    "s_482de9e0c7ede8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e44fcc07-dfa7-407a-9eef-91b84bcf9747",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Christian Ek <hi@christianek.io>"
+    }
+  }
+}
