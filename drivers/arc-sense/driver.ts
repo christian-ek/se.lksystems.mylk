@@ -162,10 +162,16 @@ class ArcSenseDriver extends Driver {
 
       const devices = await this.api.getRealEstateMachines(realEstateId);
 
+      for (const device of devices) {
+        this.log(
+          `Machine ${device.identity}: type=${device.deviceType} role=${device.deviceRole} group=${device.deviceGroup} zone=${device.zone?.zoneName}`
+        );
+      }
+
+      // ArcSense room sensors and ArcTune share deviceType "arc-sense" and
+      // differ only in deviceRole, so match on type alone.
       const arcSenseDevices = devices.filter(
-        (device) =>
-          device.deviceType?.toLowerCase() === "arc-sense" &&
-          device.deviceRole?.toLowerCase() === "arc-tune"
+        (device) => device.deviceType?.toLowerCase() === "arc-sense"
       );
 
       this.log(`Found ${arcSenseDevices.length} ArcSense devices`);
