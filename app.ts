@@ -6,7 +6,7 @@ sourceMapSupport.install();
 class LkApp extends Homey.App {
   public readonly homey!: HomeyLib;
 
-  onInit() {
+  async onInit(): Promise<void> {
     this.log("Successfully init LK App");
 
     try {
